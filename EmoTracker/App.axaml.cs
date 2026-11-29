@@ -3,7 +3,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using EmoTracker.Core;
 using EmoTracker.Services;
+#if !ANDROID
 using EmoTracker.Services.Updates;
+#endif
 using Serilog;
 using Serilog.Events;
 using System;
@@ -45,6 +47,14 @@ namespace EmoTracker
             //  Load application settings
             Data.ApplicationSettings.CreateInstance();
 
+#if ANDROID
+            // Android / single-view platforms: no windows. The mobile shell
+            // (EmoTracker.Android/Mobile) is the root view.
+            if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
+            {
+                singleView.MainView = new Mobile.MobileShellView();
+            }
+#else
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
@@ -68,6 +78,7 @@ namespace EmoTracker
                     }
                 };
             }
+#endif
 
             base.OnFrameworkInitializationCompleted();
         }

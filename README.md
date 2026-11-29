@@ -28,6 +28,11 @@ Attach Markdown-formatted notes to items and locations to keep track of hints, p
 ### Developer Tools
 A built-in Lua scripting console and Model Context Protocol (MCP) server enable advanced automation and programmatic control of the tracker.
 
+## Building
+
+- **Desktop (Windows, macOS, Linux):** requires the .NET 10 SDK. Run `dotnet build EmoTracker.sln`.
+- **Android:** requires additional tooling (the .NET Android workload, JDK 17 and the Android SDK). See [docs/android-build-setup.md](docs/android-build-setup.md).
+
 ## Documentation
 
 Full documentation is available on the [EmoTracker Wiki](https://github.com/EmoTracker-Community/EmoTracker/wiki).

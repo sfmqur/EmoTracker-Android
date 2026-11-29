@@ -1,0 +1,120 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Android head for EmoTracker.
+
+    This project does not copy the desktop app's code. It compiles the shared
+    sources of ..\EmoTracker\ by link (see the "Shared sources" group below),
+    minus the desktop-only features listed in ..\removed_features.txt, plus the
+    Android-specific files in this folder (activity, mobile shell).
+
+    Exclusion rule: a file is excluded when it needs a package that is not
+    referenced here, or when it is an extension (extensions are discovered by
+    reflection at startup, so compiling one in would activate it). Passive
+    desktop-only UI (broadcast view, tab drag windows, ...) still compiles and is
+    made unreachable from the mobile shell instead, which keeps #if blocks in
+    shared files to a minimum.
+
+    AssemblyName is deliberately "EmoTracker" so avares://EmoTracker/... resource
+    URIs used throughout the shared XAML and code resolve unchanged.
+
+    Desktop-only code inside shared files is fenced with #if !ANDROID
+    (ANDROID is defined automatically for net*-android target frameworks).
+
+    Build environment: docs/android-build-setup.md
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EmoTracker</RootNamespace>
+    <AssemblyName>EmoTracker</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+
+    <ApplicationId>com.emotracker.android</ApplicationId>
+    <ApplicationTitle>EmoTracker</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+
+    <!-- SkiaSharp 2.88 (via Avalonia 11.3) lacks 16 KB page alignment; see docs/android-build-setup.md -->
+    <NoWarn>$(NoWarn);XA0141</NoWarn>
+  </PropertyGroup>
+
+  <!-- Debug builds: skip AOT / trimming for fast deploys -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidLinkMode>None</AndroidLinkMode>
+  </PropertyGroup>
+
+  <!--
+    Release: the shared code relies heavily on reflection (extension discovery,
+    JSON type registries, NLua bindings), so trimming stays off until it has been
+    audited.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+
+  <!-- Shared sources compiled by link from the desktop app project -->
+  <PropertyGroup>
+    <SharedAppDir>..\EmoTracker\</SharedAppDir>
+    <SharedAppExcludes>
+      $(SharedAppDir)bin\**;
+      $(SharedAppDir)obj\**;
+      $(SharedAppDir).vs\**;
+      $(SharedAppDir)macOS\**;
+      $(SharedAppDir)Program.cs;
+      $(SharedAppDir)PluginManager.cs;
+      $(SharedAppDir)Extensions\AutoTracker\**;
+      $(SharedAppDir)Extensions\DeveloperTerminal\**;
+      $(SharedAppDir)Extensions\LuaDebugger\**;
+      $(SharedAppDir)Extensions\McpServer\**;
+      $(SharedAppDir)Extensions\NDI\**;
+      $(SharedAppDir)Extensions\Twitch\**;
+      $(SharedAppDir)Extensions\VoiceRecognition\**;
+      $(SharedAppDir)Providers\**;
+      $(SharedAppDir)Services\Updates\**;
+      $(SharedAppDir)UI\BroadcastView.axaml*;
+      $(SharedAppDir)UI\DeveloperTerminal.axaml*;
+      $(SharedAppDir)UI\CheckingForUpdatesWindow.axaml*;
+      $(SharedAppDir)UI\UpdateAvailableWindow.axaml*;
+      $(SharedAppDir)UI\UpdateDownloadWindow.axaml*
+    </SharedAppExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(SharedAppDir)**\*.cs" Exclude="$(SharedAppExcludes)"
+             Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="$(SharedAppDir)**\*.axaml" Exclude="$(SharedAppExcludes)"
+                  Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(SharedAppDir)Resources\**\*"
+                      Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(SharedAppDir)release_notes.txt" Link="release_notes.txt" />
+    <AvaloniaResource Include="$(SharedAppDir)emotracker_icon.ico" Link="emotracker_icon.ico" />
+    <EmbeddedResource Include="$(SharedAppDir)Properties\Resources.resx"
+                      Link="Shared\Properties\Resources.resx"
+                      LogicalName="EmoTracker.Properties.Resources.resources" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EmoTracker.Core\EmoTracker.Core.csproj" />
+    <ProjectReference Include="..\EmoTracker.Data\EmoTracker.Data.csproj" />
+    <ProjectReference Include="..\EmoTracker.UI\EmoTracker.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.3" />
+    <PackageReference Include="Avalonia.Android" Version="11.3.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.3" />
+    <PackageReference Include="Avalonia.Xaml.Behaviors" Version="11.3.0.6" />
+    <PackageReference Include="Markdig" Version="0.38.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Serilog" Version="4.3.1" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+</Project>

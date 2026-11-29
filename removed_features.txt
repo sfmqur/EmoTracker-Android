@@ -1,0 +1,95 @@
+EmoTracker for Android - removed / disabled features
+====================================================
+
+The Android app (EmoTracker.Android) compiles the desktop app's shared sources
+by link. Features below are left out of the Android build only; the desktop
+build is unaffected.
+
+How a feature is removed
+  - Excluded files: listed in <SharedAppExcludes> in
+    EmoTracker.Android/EmoTracker.Android.csproj.
+  - Code inside shared files: fenced with  #if !ANDROID ... #endif
+    (search the repo for "#if !ANDROID" / "#if ANDROID").
+  - To restore a feature: remove its exclusion / #if fence, add any package it
+    needs to EmoTracker.Android.csproj, and fix whatever no longer compiles.
+
+Packs: Lua scripts in game packages may still call auto-tracker APIs. Those
+calls must keep working as harmless no-ops so packs load unchanged (see the
+Auto-tracking entry).
+
+
+----------------------------------------------------------------------------
+Auto-tracking (memory inspection / linking to emulators and other processes)
+----------------------------------------------------------------------------
+Why:      Reads game memory from emulators/consoles running alongside the
+          tracker via SNI (gRPC) and NWA (TCP). Out of scope for Android.
+Excluded: EmoTracker/Extensions/AutoTracker/**
+          EmoTracker/Providers/**            (SNI + NWA providers)
+Notes:    Both protocols are network-based, so connecting from a phone to an
+          SNI/NWA host on a PC is technically possible as a future feature.
+          The Lua-facing auto-tracker API in EmoTracker.Data must remain
+          present so pack scripts that register memory watches don't fail.
+
+----------------------------------------------------------------------------
+NDI broadcasting and the Broadcast View
+----------------------------------------------------------------------------
+Why:      NDI needs a native desktop library; the broadcast view is a separate
+          top-level window for stream capture. Android has a single view.
+Excluded: EmoTracker/Extensions/NDI/**
+          EmoTracker/UI/BroadcastView.axaml(.cs)
+#if:      MainWindow.axaml.cs   (broadcast + hidden NDI window region; stubs on Android)
+          ApplicationModel.cs   (BroadcastView property)
+
+----------------------------------------------------------------------------
+Voice recognition
+----------------------------------------------------------------------------
+Why:      Depends on Vosk and PortAudio native desktop libraries.
+Excluded: EmoTracker/Extensions/VoiceRecognition/**
+
+----------------------------------------------------------------------------
+Twitch chat HUD
+----------------------------------------------------------------------------
+Why:      Streaming feature; not useful on a phone/handheld.
+Excluded: EmoTracker/Extensions/Twitch/**
+
+----------------------------------------------------------------------------
+Application auto-updater (NetSparkle)
+----------------------------------------------------------------------------
+Why:      Desktop self-update/relaunch. Android apps update by installing a
+          new APK (or through a store).
+Excluded: EmoTracker/Services/Updates/**
+          EmoTracker/UI/CheckingForUpdatesWindow.axaml(.cs)
+          EmoTracker/UI/UpdateAvailableWindow.axaml(.cs)
+          EmoTracker/UI/UpdateDownloadWindow.axaml(.cs)
+#if:      App.axaml.cs          (background update check, shutdown hook)
+          MainWindow.axaml.cs   (Check for Updates menu handler)
+Notes:    Game PACKAGE updates (PackageManager) are unaffected and kept.
+
+----------------------------------------------------------------------------
+Developer tools: MCP server, Developer Terminal, Lua Debugger
+----------------------------------------------------------------------------
+Why:      Developer-only tooling; MCP server needs ASP.NET Core.
+Excluded: EmoTracker/Extensions/McpServer/**
+          EmoTracker/Extensions/DeveloperTerminal/**
+          EmoTracker/Extensions/LuaDebugger/**
+          EmoTracker/UI/DeveloperTerminal.axaml(.cs)
+#if:      MainWindow.axaml.cs   (ShowDeveloperTerminal; stub on Android)
+Notes:    The Serilog "DeveloperTerminal" sink in Services/LogService.cs is
+          still compiled; it forwards errors to the pack script output, which
+          is harmless without the terminal window.
+
+----------------------------------------------------------------------------
+Desktop window management (multi-window, tab drag/merge, desktop shell)
+----------------------------------------------------------------------------
+Why:      Android runs a single view; the mobile shell replaces MainWindow.
+Status:   Still COMPILED (pure Avalonia, no extra dependencies) but never
+          instantiated on Android: MainWindow, WindowMergeTracker (window
+          merging, Win32 P/Invoke), DragPreviewWindow, tab tear-off. Entry
+          points must not be exposed in the mobile UI.
+#if:      App.axaml.cs          (Android creates Mobile.MobileShellView
+                                 instead of MainWindow)
+
+----------------------------------------------------------------------------
+macOS-specific code
+----------------------------------------------------------------------------
+Excluded: EmoTracker/macOS/**

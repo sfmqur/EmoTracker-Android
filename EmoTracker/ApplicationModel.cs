@@ -805,6 +805,7 @@ namespace EmoTracker
         // Surfaces "the broadcast view to use" for callsites that don't
         // know which window to ask (e.g., the screenshot tools). Returns
         // the active window's broadcast view if open, null otherwise.
+#if !ANDROID
         public BroadcastView BroadcastView
         {
             get
@@ -813,6 +814,7 @@ namespace EmoTracker
                 return (ctx?.OwnerWindow as MainWindow)?.BroadcastView;
             }
         }
+#endif
 
         private void ShowDeveloperTerminal(object obj)
         {

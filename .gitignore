@@ -46,6 +46,7 @@ CodeCoverage/
 *.user
 *.suo
 .vs/
+.idea/
 
 # Claude Code local settings
 .claude/*.local.*

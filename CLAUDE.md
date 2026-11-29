@@ -70,6 +70,11 @@ dotnet publish EmoTracker/EmoTracker.csproj --framework net10.0 --configuration 
 dotnet clean EmoTracker.sln
 ```
 
+**Android (branch `main-android`):** Extra prerequisites: the .NET Android workload (`dotnet workload install android`), JDK 17 (`JAVA_HOME`) and the Android SDK (API 36, build-tools 36) at `%LOCALAPPDATA%\Android\Sdk`. Full setup steps are in `docs/android-build-setup.md`. Build and deploy to a USB device with `dotnet build EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android -t:Run`.
+- Open `EmoTracker.Android.sln` for Android work. `EmoTracker.sln` stays desktop-only because CI builds it without the Android workload.
+- `EmoTracker.Android` links in `EmoTracker/**` sources rather than copying them, and its `AssemblyName` is `EmoTracker` so `avares://EmoTracker/...` URIs still resolve. Android-only code (activity, `Mobile/` shell) lives in `EmoTracker.Android/`.
+- Leave desktop-only features out of Android by listing them in `<SharedAppExcludes>` in the csproj, or by wrapping code in shared files with `#if !ANDROID`. Record every removal in `removed_features.txt`, and keep each change confined to the Android build so the desktop build is unaffected. The reference device is a dual-screen AYN Thor (1920×1080 and 1240×1080 at density 369), so the mobile UI must not assume a portrait phone.
+
 **VS Code:** Tasks configured in `.vscode/tasks.json`. Default `Ctrl+Shift+B` builds the solution. Launch configs in `.vscode/launch.json` include Debug and Dev-Debug (-dev flag) profiles.
 
 ## CI/CD
