@@ -128,6 +128,9 @@ To copy packs from a desktop install onto the device:
 ```powershell
 adb push "$env:USERPROFILE\Documents\EmoTracker\packs\<pack>.zip" /sdcard/Android/data/com.emotracker.android/files/packs/
 ```
+``` powershell
+adb pull /storage/emulated/0/Android/data/com.emotracker.android/files/logs
+```
 
 Uninstalling the app deletes this folder.
 
