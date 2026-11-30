@@ -548,7 +548,13 @@ namespace EmoTracker
 
                 //  Force initialize core managers
                 PackageManager.CreateInstance();
+#if ANDROID
+                // Repository lists are fetched when the package browser opens;
+                // see PackageManager.Initialize.
+                PackageManager.Instance.Initialize(downloadRepositories: false);
+#else
                 PackageManager.Instance.Initialize();
+#endif
 
                 InitializePackageManagerViews();
 

@@ -25,7 +25,9 @@ The layout tree is walked, following `layout` references:
   flattened, so a "Dungeons" tab holding one tab per dungeon gives one chip per
   dungeon. A `map` showing several maps (ALTTPR's Light and Dark World) stays
   one page.
-- **Pins tab:** the `recentpins` elements.
+- **Pins tab:** not taken from the layout. It lists every pinned location of
+  the tracker (a card per location, with Unpin and Clear), so it works even
+  for packs whose layout has no `recentpins` panel.
 - **Items tab:** every other part of the layout:
   - Groups and panels outside the map and pins areas (Items, Counters,
     Options, ...) share one page, scaled to fill the screen. They go side by
@@ -35,6 +37,17 @@ The layout tree is walked, following `layout` references:
   - Each pack tab without a map (Settings, ...) gets its own page, chosen
     with chips. It is scaled to the screen width and scrolls vertically.
 - Packs without any `map` (items-only variants) hide the Map and Pins tabs.
+
+## Map interaction
+
+The map tab replaces the desktop mouse actions with touch ones:
+
+| Desktop | Android |
+|---------|---------|
+| Click a location (details popup) | Tap it: details panel (bottom sheet in portrait, side panel in landscape) |
+| Double-click a location (pin) | Tap it, then **Pin** |
+| Right-click a location (clear all) | Tap it, then **Clear all** |
+| Mouse wheel / window size | Pinch to zoom, drag to pan, double-tap empty map to zoom in or out |
 
 ## Tips for pack authors
 

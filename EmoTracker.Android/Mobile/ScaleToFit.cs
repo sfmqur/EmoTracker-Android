@@ -43,6 +43,10 @@ namespace EmoTracker.Mobile
                 HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             };
+            // App.axaml turns clipping off app-wide (for desktop pack
+            // layouts); a scrolling page must clip.
+            ClipToBounds = true;
+            mScroll.ClipToBounds = true;
             LogicalChildren.Add(mScroll);
             VisualChildren.Add(mScroll);
 

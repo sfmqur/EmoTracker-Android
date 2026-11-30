@@ -353,7 +353,14 @@ namespace EmoTracker.Data.Packages
             mAvailablePackagesSync = new TrivialObservableCollectionAggregatorSynchronizer<PackageRepositoryEntry>(mAvailablePackages);
         }
 
-        public void Initialize()
+        /// <param name="downloadRepositories">
+        /// False defers fetching the game and repository lists until
+        /// <see cref="DownloadRepositories"/> is called. The Android app does
+        /// this: each repository is a separate HTTPS request, and on Android
+        /// every request loads the system certificate store into the Java
+        /// heap, so the startup burst could exhaust it.
+        /// </param>
+        public void Initialize(bool downloadRepositories = true)
         {
             Directory.CreateDirectory(PackInstallPath);
             ScanForInstalledPackages();
@@ -363,6 +370,16 @@ namespace EmoTracker.Data.Packages
                 AddRepository(new PackageRepository(url));
             }
 
+            if (downloadRepositories)
+                DownloadRepositories();
+        }
+
+        /// <summary>
+        /// Fetches the supported game list and the community repository list
+        /// (which then refreshes each repository).
+        /// </summary>
+        public void DownloadRepositories()
+        {
             DownloadGameList();
             DownloadRepositoryList();
         }

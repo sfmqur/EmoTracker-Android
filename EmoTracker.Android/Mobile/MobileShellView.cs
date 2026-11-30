@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using EmoTracker.Data.Locations;
 using EmoTracker.Data.Packages;
 using EmoTracker.Data.Sessions;
 using EmoTracker.Droid;
@@ -53,6 +54,8 @@ namespace EmoTracker.Mobile
         // Map tab
         readonly ChipStrip mMapChips = new ChipStrip();
         readonly MobileLayoutHost mMapHost = new MobileLayoutHost();
+        readonly ZoomPanHost mMapZoom = new ZoomPanHost();
+        readonly MobileLocationSheet mLocationSheet = new MobileLocationSheet();
 
         // Items tab
         readonly ChipStrip mItemChips = new ChipStrip();
@@ -63,11 +66,7 @@ namespace EmoTracker.Mobile
         };
 
         // Pins tab
-        readonly ContentControl mPinsContent = new ContentControl
-        {
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-        };
+        readonly MobilePinsView mPinsView = new MobilePinsView();
 
         // Menu tab
         readonly StackPanel mMenuContent = new StackPanel { Spacing = 8, Margin = new Thickness(16) };
@@ -146,14 +145,18 @@ namespace EmoTracker.Mobile
             }
             mNav.Child = mNavButtons;
 
-            mPages[Tab.Map] = WithChips(mMapChips, mMapHost);
+            mMapZoom.Child = mMapHost;
+            mMapZoom.MapTapped += OnMapTapped;
+            mPages[Tab.Map] = WithChips(mMapChips, new Panel { Children = { mMapZoom, mLocationSheet } });
             mPages[Tab.Items] = WithChips(mItemChips, mItemsContent);
-            mPages[Tab.Pins] = mPinsContent;
+            mPages[Tab.Pins] = mPinsView;
             mPages[Tab.Menu] = new ScrollViewer { Content = mMenuContent };
 
             mMapChips.Selected += title =>
             {
                 mSelectedMap = title;
+                mMapZoom.ResetZoom();
+                mLocationSheet.Show(null);
                 ShowMap();
             };
             mItemChips.Selected += title =>
@@ -252,6 +255,7 @@ namespace EmoTracker.Mobile
             bool landscape = e.NewSize.Width >= e.NewSize.Height;
             if (mLandscape != landscape)
                 Rebuild();
+            mLocationSheet.SetLandscape(landscape, e.NewSize);
         }
 
         #endregion
@@ -272,6 +276,9 @@ namespace EmoTracker.Mobile
             mTabButtons[Tab.Pins].IsVisible = mPlan.HasMaps || mPlan.Pins.Count > 0;
 
             // Map tab
+            mLocationSheet.SetLandscape(landscape, Bounds.Size);
+            mLocationSheet.Show(null);
+            mMapZoom.ResetZoom();
             if (mPlan.Maps.All(p => p.Title != mSelectedMap))
                 mSelectedMap = mPlan.Maps.FirstOrDefault()?.Title;
             mMapChips.SetChoices(mPlan.Maps.Select(p => p.Title), mSelectedMap);
@@ -287,7 +294,7 @@ namespace EmoTracker.Mobile
             ShowItemsPage();
 
             // Pins tab
-            mPinsContent.Content = BuildPinsPage();
+            mPinsView.Bind(mWindowContext.ActiveState);
 
             BuildMenu();
 
@@ -302,6 +309,20 @@ namespace EmoTracker.Mobile
         {
             return mPlan.Maps.FirstOrDefault(p => p.Title == mSelectedMap) ?? mPlan.Maps.FirstOrDefault();
         }
+
+        void OnMapTapped(object source, Point at)
+        {
+            // A location opens its sheet; empty map closes it.
+            mLocationSheet.Show(MapLocationOf(source)?.Location);
+        }
+
+        static MapLocation MapLocationOf(object source)
+        {
+            return (source as StyledElement)?.DataContext as MapLocation;
+        }
+
+        /// <summary>Whether a tap on <paramref name="source"/> hits a map location.</summary>
+        public static bool IsMapLocation(object source) => MapLocationOf(source) != null;
 
         void ShowMap()
         {
@@ -341,35 +362,6 @@ namespace EmoTracker.Mobile
                 AdaptiveOrientation = true,
                 Margin = new Thickness(4),
             };
-        }
-
-        Control BuildPinsPage()
-        {
-            if (mPlan.Pins.Count == 0)
-                return Message("This pack has no pinned locations panel.");
-
-            var stack = new StackPanel { Spacing = 4 };
-            foreach (var pins in mPlan.Pins)
-                stack.Children.Add(new MobileLayoutHost(pins));
-
-            // The hint stays outside the scaling, which is sized for the pack's panel.
-            var hint = new TextBlock
-            {
-                Text = "Pinned locations appear here.",
-                Opacity = 0.6,
-                Margin = new Thickness(12, 8),
-            };
-            var page = new DockPanel();
-            DockPanel.SetDock(hint, Dock.Top);
-            page.Children.Add(hint);
-            page.Children.Add(new ScaleToFit(stack)
-            {
-                Mode = ScaleToFit.FitMode.FitWidth,
-                MinScale = 1,
-                MaxScale = 2,
-                Margin = new Thickness(4),
-            });
-            return page;
         }
 
         static Control Message(string text)

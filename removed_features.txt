@@ -93,6 +93,28 @@ Status:   Still COMPILED (pure Avalonia, no extra dependencies) but never
                                  instead of MainWindow)
 
 ----------------------------------------------------------------------------
+Map location popups and mouse shortcuts (replaced)
+----------------------------------------------------------------------------
+Why:      The desktop map opens a details popup on press, pins on double-click,
+          clears on right-click and shows badges on hover. None of that fits
+          touch, and a press may start a pan.
+Replaced: Mobile/ZoomPanHost (pinch / pan / double-tap zoom, tap detection)
+          and Mobile/MobileLocationSheet (details with Pin and Clear buttons).
+#if:      UI/LocationMapControl.axaml.cs  (press / hover handlers, DoubleTapped;
+                                           map centred vertically)
+
+----------------------------------------------------------------------------
+Package repository refresh at startup (deferred)
+----------------------------------------------------------------------------
+Why:      Each repository is a separate HTTPS request, and on Android each one
+          loads the system certificate store into the Java heap. The parallel
+          startup burst used ~100 MB and crashed the app with OutOfMemoryError.
+Changed:  ApplicationModel.cs (#if ANDROID) calls
+          PackageManager.Initialize(downloadRepositories: false); the package
+          browser will call PackageManager.DownloadRepositories(). Also
+          android:largeHeap in AndroidManifest.xml for headroom.
+
+----------------------------------------------------------------------------
 macOS-specific code
 ----------------------------------------------------------------------------
 Excluded: EmoTracker/macOS/**
