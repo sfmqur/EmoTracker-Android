@@ -93,9 +93,14 @@ dotnet build EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android
 # Build, install and launch on the connected device
 dotnet build EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android -t:Run
 
-# Release APK (output under bin/Release/net10.0-android/)
+# Release APK (signed with the release key when the variables in
+# "Release signing" are set; output under bin/Release/net10.0-android/)
 dotnet publish EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android -c Release
 ```
+
+The APK to distribute is `com.emotracker.android-Signed.apk`. It contains
+arm64-v8a (phones, the AYN Thor) and x86_64 (emulators). Release builds run on
+the JIT without trimming or AOT, because the shared code relies on reflection.
 
 Useful `adb` commands:
 
@@ -139,6 +144,97 @@ Pack compatibility checks (a repository's `required_app_version`) use the shared
 version the desktop app reports, so packs behave the same on both. The app shows
 both, for example `0.1.0 (tracker core 3.0.3.2)`.
 
+## Release signing
+
+Release APKs are signed with a private release key. Android only installs an
+update over an existing install when both are signed with the same key, so
+**every release must use this key**. Keep a backup of the keystore and its
+password outside the repo; losing either means users must uninstall (and lose
+their saves) to move to a new key.
+
+The keystore lives outside the repo, at
+`%USERPROFILE%\.android-keys\emotracker-release.jks`. Create it once by
+double-clicking **`EmoTracker.Android\tools\create-release-key.cmd`**. It runs
+the JDK's keytool, which asks for the password (typed twice; nothing shows while
+typing). The script never overwrites an existing keystore.
+
+The build reads the key from environment variables (the release script below
+sets them for you):
+
+| Variable | Value |
+|---|---|
+| `EMOTRACKER_ANDROID_KEYSTORE` | full path of the `.jks` file |
+| `EMOTRACKER_ANDROID_KEYSTORE_PASS` | keystore password (also used for the key) |
+| `EMOTRACKER_ANDROID_KEY_ALIAS` | optional; defaults to `emotracker` |
+
+```powershell
+$env:EMOTRACKER_ANDROID_KEYSTORE = "$env:USERPROFILE\.android-keys\emotracker-release.jks"
+$env:EMOTRACKER_ANDROID_KEYSTORE_PASS = Read-Host "Keystore password"
+dotnet publish EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android -c Release
+```
+
+Without `EMOTRACKER_ANDROID_KEYSTORE`, Release builds are signed with the debug
+key, like Debug builds.
+
+A device that has a debug-signed build installed must uninstall it before
+installing a release-signed APK (and the reverse). Uninstalling deletes the
+app folder, so copy saves off first:
+`adb pull /sdcard/Android/data/com.emotracker.android/files/saves`.
+
+Check which key signed an APK with:
+`& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs <apk>`.
+
+## Making a release APK
+
+Prerequisite: the release keystore from "Release signing" above. Ask the
+maintainer who holds it; it and its password are never committed or shared in
+the repo.
+
+1. **Bump the version** in `EmoTracker.Android/EmoTracker.Android.csproj`
+   (see "Versioning"): raise `ApplicationVersion` by one and set
+   `ApplicationDisplayVersion` to the new version name. An APK whose version
+   code is not higher than the installed one will not install as an update.
+
+2. **Build** by double-clicking **`EmoTracker.Android\tools\build-release-apk.cmd`**.
+   It asks for the keystore password, then:
+   - does a clean Release build signed with the release key,
+   - checks that the signer is the release key (not the debug key) and that
+     the APK is 16 KB-aligned,
+   - copies the result to `EmoTracker.Android\bin\Release\EmoTracker-Android-<version>.apk`.
+
+   It uses `%USERPROFILE%\.android-keys\emotracker-release.jks` unless
+   `EMOTRACKER_ANDROID_KEYSTORE` names another keystore, and skips the password
+   prompt when `EMOTRACKER_ANDROID_KEYSTORE_PASS` is already set (automated
+   builds). A wrong password fails the build with a signing error.
+
+   <details><summary>The same steps by hand</summary>
+
+   ```powershell
+   $env:EMOTRACKER_ANDROID_KEYSTORE = "<path to the release .jks>"
+   $env:EMOTRACKER_ANDROID_KEYSTORE_PASS = Read-Host "Keystore password"
+   dotnet clean EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android -c Release
+   dotnet publish EmoTracker.Android/EmoTracker.Android.csproj -f net10.0-android -c Release
+   $bt  = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0"
+   $apk = "EmoTracker.Android\bin\Release\net10.0-android\publish\com.emotracker.android-Signed.apk"
+   & "$bt\apksigner.bat" verify --print-certs $apk   # signer must not be CN=Android Debug
+   & "$bt\zipalign.exe" -c -P 16 -v 4 $apk           # must end with "Verification successful"
+   ```
+
+   </details>
+
+
+3. **Test the APK** on a device that has a previous release installed:
+   `adb install -r <apk>`, then open the app and check that the saves, packs and
+   settings are still there. (A device with a debug build must uninstall it
+   first; see "Release signing".)
+```ps
+adb install -r "EmoTracker.Android\bin\Release\EmoTracker-Android-0.1.0.apk"
+```
+
+4. **Distribute** `EmoTracker-Android-<version>.apk`. Users install it by opening the file on the
+   device and allowing installs from that source. Later versions install over it
+   and keep their data, as long as they are signed with the same key.
+
 ## IDE notes
 
 **Rider:** after installing, restart Rider, then check
@@ -152,10 +248,15 @@ commands above.
 
 ## Known warnings
 
-- `XA0141: ... libSkiaSharp.so does not have a 16 KB page size` — comes from
-  SkiaSharp 2.88.x, which Avalonia 11.3 depends on. Harmless on current devices;
-  only matters for future Android versions that require 16 KB pages. Resolved
-  by moving to SkiaSharp 3.x when Avalonia supports it.
+- 16 KB page size: Android 15+ devices with 16 KB pages need native libraries
+  aligned to 16 KB. SkiaSharp 2.88 (what Avalonia 11.3 and EmoTracker.UI
+  reference) is 4 KB-aligned, so the Android project references SkiaSharp
+  3.119 directly, which is aligned. **Debug** builds can still show an
+  "not 16 KB aligned" notice on Android 17 for the `lib_*.dll.so` files that
+  Debug packaging creates; Release APKs don't contain them.
+- `Connector method 'Get..._ZHandler' not found in type 'AndroidX...'` in
+  Release builds: emitted by the Android build tools for AndroidX binding
+  interfaces the app never implements. Harmless.
 
 ## Reference device
 

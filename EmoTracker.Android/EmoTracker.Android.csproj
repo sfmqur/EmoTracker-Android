@@ -71,6 +71,22 @@
     <AndroidPackageFormat>apk</AndroidPackageFormat>
   </PropertyGroup>
 
+  <!--
+    Release signing. The keystore and its passwords never go in the repo: the
+    build reads them from environment variables (docs/android-build-setup.md,
+    "Release signing"). Without EMOTRACKER_ANDROID_KEYSTORE a Release build is
+    signed with the debug key, like Debug builds.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(EMOTRACKER_ANDROID_KEYSTORE)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(EMOTRACKER_ANDROID_KEYSTORE)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias Condition="'$(EMOTRACKER_ANDROID_KEY_ALIAS)' != ''">$(EMOTRACKER_ANDROID_KEY_ALIAS)</AndroidSigningKeyAlias>
+    <AndroidSigningKeyAlias Condition="'$(EMOTRACKER_ANDROID_KEY_ALIAS)' == ''">emotracker</AndroidSigningKeyAlias>
+    <!-- env: makes the build tools read the value from the variable. -->
+    <AndroidSigningStorePass>env:EMOTRACKER_ANDROID_KEYSTORE_PASS</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>env:EMOTRACKER_ANDROID_KEYSTORE_PASS</AndroidSigningKeyPass>
+  </PropertyGroup>
+
   <!-- Shared sources compiled by link from the desktop app project -->
   <PropertyGroup>
     <SharedAppDir>..\EmoTracker\</SharedAppDir>
