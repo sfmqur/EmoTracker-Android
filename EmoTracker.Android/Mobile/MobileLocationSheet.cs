@@ -23,7 +23,9 @@ namespace EmoTracker.Mobile
     {
         static readonly IBrush SheetBackground = new SolidColorBrush(Color.Parse("#FF202020"));
 
-        readonly UI.LocationControl mDetails = new UI.LocationControl();
+        // A new LocationControl per location: reusing one and swapping its
+        // DataContext leaves its title showing the first location.
+        readonly ContentControl mDetails = new ContentControl();
         readonly Button mPin = new Button();
         Location mLocation;
 
@@ -86,7 +88,7 @@ namespace EmoTracker.Mobile
                 mLocation.PropertyChanged -= OnLocationPropertyChanged;
 
             mLocation = location;
-            mDetails.DataContext = location;
+            mDetails.Content = location != null ? new UI.LocationControl { DataContext = location } : null;
             IsVisible = location != null;
 
             if (mLocation != null)
