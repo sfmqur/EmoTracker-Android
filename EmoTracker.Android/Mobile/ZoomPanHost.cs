@@ -16,6 +16,7 @@ namespace EmoTracker.Mobile
     ///   double tap        - zoom in at that point, or back out when zoomed
     ///   tap               - <see cref="MapTapped"/>, with the element under the
     ///                       finger (a map location opens the location sheet)
+    ///   press and hold    - <see cref="MapHeld"/> (the touch right click)
     ///   mouse wheel       - zoom (emulator / mouse users)
     ///
     /// The child is arranged at the host's size and scaled with a render
@@ -52,9 +53,24 @@ namespace EmoTracker.Mobile
         /// <summary>A tap: the element under the finger, and the point in host coordinates.</summary>
         public event Action<object, Point> MapTapped;
 
+        /// <summary>Press and hold on the map (the touch right click): the element under the finger.</summary>
+        public event Action<object> MapHeld;
+
+        readonly Avalonia.Threading.DispatcherTimer mHoldTimer = new Avalonia.Threading.DispatcherTimer { Interval = TouchHold.HoldTime };
+
         public ZoomPanHost()
         {
             ClipToBounds = true;
+            mHoldTimer.Tick += (_, _) =>
+            {
+                mHoldTimer.Stop();
+                if (mPointers.Count != 1 || mMoved || mWasMultiTouch)
+                    return;
+                // The release must not also count as a tap.
+                mMoved = true;
+                MobileFeedback.LongPress();
+                MapHeld?.Invoke(mPressSource);
+            };
             // A background makes empty map areas hit-testable.
             Background = Brushes.Transparent;
 
@@ -96,10 +112,13 @@ namespace EmoTracker.Mobile
                 mWasMultiTouch = false;
                 mPressPoint = p;
                 mPressSource = e.Source;
+                mHoldTimer.Stop();
+                mHoldTimer.Start();
             }
             else if (mPointers.Count == 2)
             {
                 mWasMultiTouch = true;
+                mHoldTimer.Stop();
                 StartPinch();
                 // Keep receiving both fingers even if they leave the element
                 // they landed on.
@@ -134,6 +153,7 @@ namespace EmoTracker.Mobile
             if (!mMoved && Distance(p, mPressPoint) > TapSlop)
             {
                 mMoved = true;
+                mHoldTimer.Stop();
                 e.Pointer.Capture(this);
             }
 
@@ -153,6 +173,7 @@ namespace EmoTracker.Mobile
             if (!mPointers.ContainsKey(e.Pointer.Id))
                 return;
             Forget(e.Pointer.Id);
+            mHoldTimer.Stop();
 
             if (mPointers.Count == 1)
             {

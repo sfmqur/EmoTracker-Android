@@ -55,6 +55,11 @@ namespace EmoTracker.UI
                 Avalonia.Input.InputElement.PointerPressedEvent,
                 OnPreviewPointerPressed,
                 Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
+#if ANDROID
+            // Touch: press and hold is the right click (regress / clear).
+            Mobile.TouchHold.Attach(this, () => mRegressCmd.Execute(DataContext));
+#endif
         }
 
         private void OnPreviewPointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)

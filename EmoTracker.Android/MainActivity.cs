@@ -25,6 +25,7 @@ namespace EmoTracker.Droid
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
             AndroidPlatform.Initialize(this);
+            Mobile.MobileFeedback.Activity = this;
 
             // Same as desktop Program.Main: shared Data code builds pack:// URIs,
             // which .NET does not register by default.

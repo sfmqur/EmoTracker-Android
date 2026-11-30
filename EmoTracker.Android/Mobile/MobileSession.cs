@@ -17,15 +17,16 @@ namespace EmoTracker.Mobile
 
         /// <summary>
         /// Writes the current tracker progress to <see cref="AutosavePath"/>.
-        /// No-op when no pack is loaded. Never throws.
+        /// No-op when no pack is loaded. Never throws. Returns whether a
+        /// save was written.
         /// </summary>
-        public static void Autosave()
+        public static bool Autosave()
         {
             try
             {
                 var model = ApplicationModel.Instance;
                 if (model?.PrimaryState?.PackageInstance?.GamePackage == null)
-                    return;
+                    return false;
 
                 Directory.CreateDirectory(SavesPath);
 
@@ -36,6 +37,7 @@ namespace EmoTracker.Mobile
                 {
                     File.Move(temp, AutosavePath, overwrite: true);
                     Log.Debug("Autosaved {Package}", model.PrimaryState.PackageInstance.GamePackage.UniqueID);
+                    return true;
                 }
                 else
                 {
@@ -46,6 +48,7 @@ namespace EmoTracker.Mobile
             {
                 Log.Warning(ex, "Autosave failed");
             }
+            return false;
         }
 
         /// <summary>
@@ -83,8 +86,23 @@ namespace EmoTracker.Mobile
         /// </summary>
         public static void Resume(bool haveAutosave)
         {
-            if (haveAutosave && !TryResume())
-                ApplicationModel.Instance.LoadDefaultPackage();
+            if (!haveAutosave)
+                return;
+
+            // LoadProgress loads into the primary state, which only exists
+            // once a pack is open. InitializeModel skipped that, so give the
+            // save an empty tab to load into (as opening a save into a new
+            // tab does on desktop); the save then brings its own pack.
+            var model = ApplicationModel.Instance;
+            if (model.PrimaryState == null)
+                model.NewEmptyTab();
+
+            if (!TryResume())
+            {
+                Log.Warning("Could not restore {Path}; opening the last pack instead", AutosavePath);
+                // Replaces the empty tab.
+                model.LoadDefaultPackage();
+            }
         }
 
         static bool TryResume()

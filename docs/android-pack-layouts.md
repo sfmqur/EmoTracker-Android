@@ -49,6 +49,12 @@ The map tab replaces the desktop mouse actions with touch ones:
 | Right-click a location (clear all) | Tap it, then **Clear all** |
 | Mouse wheel / window size | Pinch to zoom, drag to pan, double-tap empty map to zoom in or out |
 
+Everywhere else, **press and hold is the right click**: on an item it
+regresses or clears it (the Items tab), on a chest in a location's details it
+restores the chest (a tap clears it), and on a map location it clears the
+location. The device buzzes when a hold registers. **Undo** (same as Ctrl+Z)
+and **Save** (writes the autosave immediately) are always on the toolbar.
+
 ## Tips for pack authors
 
 - Keep item grids in named layouts (`shared_item_grid` is the common name) and

@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using EmoTracker.Data.Core.Transactions.Processors;
 using EmoTracker.Data.Locations;
 using EmoTracker.Data.Packages;
 using EmoTracker.Data.Sessions;
@@ -34,7 +35,10 @@ namespace EmoTracker.Mobile
         static readonly IBrush SelectedForeground = new SolidColorBrush(Color.Parse("#FFB8D4FF"));
         static readonly IBrush NormalForeground = new SolidColorBrush(Color.Parse("#FFBDBDBD"));
 
-        // Material Design Icons (Pictogrammers, Apache 2.0): map, view-grid, pin, menu.
+        // Material Design Icons (Pictogrammers, Apache 2.0): map, view-grid,
+        // pin, menu, content-save, undo.
+        const string SaveIcon = "M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z";
+        const string UndoIcon = "M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z";
         static readonly Dictionary<Tab, string> TabIcons = new Dictionary<Tab, string>
         {
             [Tab.Map] = "M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z",
@@ -47,8 +51,20 @@ namespace EmoTracker.Mobile
 
         readonly DockPanel mRoot = new DockPanel();
         readonly Border mNav = new Border { Background = NavBackground };
-        readonly StackPanel mNavButtons = new StackPanel();
         readonly Dictionary<Tab, Button> mTabButtons = new Dictionary<Tab, Button>();
+        readonly List<Button> mActionButtons = new List<Button>();
+        readonly Border mToast = new Border
+        {
+            Background = new SolidColorBrush(Color.Parse("#E0303030")),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(16, 8),
+            Margin = new Thickness(24),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false,
+            IsVisible = false,
+        };
+        readonly DispatcherTimer mToastTimer = new DispatcherTimer { Interval = System.TimeSpan.FromSeconds(1.5) };
         readonly Dictionary<Tab, Control> mPages = new Dictionary<Tab, Control>();
 
         // Map tab
@@ -93,7 +109,7 @@ namespace EmoTracker.Mobile
 
             Content = new Panel
             {
-                Children = { mRoot, new MobileDialogHost() },
+                Children = { mRoot, mToast, new MobileDialogHost() },
             };
 
             bool haveAutosave = MobileSession.InitializeModel();
@@ -119,34 +135,31 @@ namespace EmoTracker.Mobile
         {
             foreach (Tab tab in new[] { Tab.Map, Tab.Items, Tab.Pins, Tab.Menu })
             {
-                var button = new Button
-                {
-                    Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(12),
-                    Padding = new Thickness(4),
-                    Margin = new Thickness(4),
-                    HorizontalContentAlignment = HorizontalAlignment.Center,
-                    VerticalContentAlignment = VerticalAlignment.Center,
-                    Content = new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            new PathIcon { Data = Geometry.Parse(TabIcons[tab]), Width = 24, Height = 24 },
-                            new TextBlock { Text = tab.ToString(), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
-                        },
-                    },
-                };
+                var button = NavButton(TabIcons[tab], tab.ToString());
                 var target = tab;
                 button.Click += (_, _) => SelectTab(target);
                 mTabButtons[tab] = button;
-                mNavButtons.Children.Add(button);
             }
-            mNav.Child = mNavButtons;
+
+            // Always available, whatever the tab: the app can still crash, so
+            // saving is one tap away, and so is undoing a mistaken tap.
+            var undo = NavButton(UndoIcon, "Undo");
+            undo.Click += (_, _) => Undo();
+            var save = NavButton(SaveIcon, "Save");
+            save.Click += (_, _) => Save();
+            mActionButtons.Add(undo);
+            mActionButtons.Add(save);
+
+            mToast.Child = new TextBlock { FontSize = 16 };
+            mToastTimer.Tick += (_, _) =>
+            {
+                mToastTimer.Stop();
+                mToast.IsVisible = false;
+            };
 
             mMapZoom.Child = mMapHost;
             mMapZoom.MapTapped += OnMapTapped;
+            mMapZoom.MapHeld += OnMapHeld;
             mPages[Tab.Map] = WithChips(mMapChips, new Panel { Children = { mMapZoom, mLocationSheet } });
             mPages[Tab.Items] = WithChips(mItemChips, mItemsContent);
             mPages[Tab.Pins] = mPinsView;
@@ -186,18 +199,101 @@ namespace EmoTracker.Mobile
             return dock;
         }
 
+        static Button NavButton(string icon, string label)
+        {
+            return new Button
+            {
+                Background = Brushes.Transparent,
+                Foreground = NormalForeground,
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(2),
+                Margin = new Thickness(3),
+                Height = 56,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Content = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new PathIcon { Data = Geometry.Parse(icon), Width = 24, Height = 24 },
+                        new TextBlock { Text = label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
+                    },
+                },
+            };
+        }
+
+        // Landscape: a rail on the left, tabs centred and Undo / Save at the
+        // bottom. Portrait: one bottom row sharing the width (Map, Items,
+        // Pins, Menu, Undo, Save) so six buttons fit a 360 dp phone.
         void ApplyNavPlacement(bool landscape)
         {
             DockPanel.SetDock(mNav, landscape ? Dock.Left : Dock.Bottom);
-            mNavButtons.Orientation = landscape ? Orientation.Vertical : Orientation.Horizontal;
-            mNavButtons.VerticalAlignment = landscape ? VerticalAlignment.Center : VerticalAlignment.Stretch;
-            mNavButtons.HorizontalAlignment = landscape ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
 
-            foreach (var button in mTabButtons.Values)
+            var tabs = mTabButtons.Values.Where(b => b.IsVisible).ToList();
+            foreach (var b in mTabButtons.Values.Concat(mActionButtons))
+                (b.Parent as Panel)?.Children.Remove(b);
+
+            if (landscape)
             {
-                button.Width = landscape ? 64 : 80;
-                button.Height = 56;
+                var tabStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                foreach (var b in tabs)
+                {
+                    b.Width = 64;
+                    tabStack.Children.Add(b);
+                }
+
+                var actionStack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+                actionStack.Children.Add(new Border { Height = 1, Margin = new Thickness(12, 4), Background = NormalForeground, Opacity = 0.3 });
+                foreach (var b in mActionButtons)
+                {
+                    b.Width = 64;
+                    actionStack.Children.Add(b);
+                }
+
+                var rail = new DockPanel();
+                DockPanel.SetDock(actionStack, Dock.Bottom);
+                rail.Children.Add(actionStack);
+                rail.Children.Add(tabStack);
+                mNav.Child = rail;
             }
+            else
+            {
+                var row = new UniformGrid { Rows = 1 };
+                foreach (var b in tabs.Concat(mActionButtons))
+                {
+                    b.Width = double.NaN;
+                    row.Children.Add(b);
+                }
+                mNav.Child = row;
+            }
+        }
+
+        void Save()
+        {
+            if (mWindowContext.ActiveState?.PackageInstance?.GamePackage == null)
+            {
+                ShowToast("No pack loaded");
+                return;
+            }
+            ShowToast(MobileSession.Autosave() ? "Saved" : "Save failed");
+        }
+
+        void Undo()
+        {
+            // Same as Ctrl+Z in the desktop app.
+            (ApplicationModel.Instance.PrimaryState?.Transactions as IUndoableTransactionProcessor)?.Undo();
+            ShowToast("Undone");
+        }
+
+        void ShowToast(string text)
+        {
+            ((TextBlock)mToast.Child).Text = text;
+            mToast.IsVisible = true;
+            mToastTimer.Stop();
+            mToastTimer.Start();
         }
 
         void SelectTab(Tab tab)
@@ -266,7 +362,6 @@ namespace EmoTracker.Mobile
         {
             bool landscape = Bounds.Width >= Bounds.Height;
             mLandscape = landscape;
-            ApplyNavPlacement(landscape);
 
             mPlan = MobileLayoutPlan.Build(mWindowContext.ActiveState?.Layouts, landscape);
             Serilog.Log.Debug("Mobile layout from {Key}: {Maps} maps, {Sections} item sections, {Extra} extra pages, {Pins} pin panels",
@@ -274,6 +369,7 @@ namespace EmoTracker.Mobile
 
             mTabButtons[Tab.Map].IsVisible = mPlan.HasMaps;
             mTabButtons[Tab.Pins].IsVisible = mPlan.HasMaps || mPlan.Pins.Count > 0;
+            ApplyNavPlacement(landscape);
 
             // Map tab
             mLocationSheet.SetLandscape(landscape, Bounds.Size);
@@ -314,6 +410,19 @@ namespace EmoTracker.Mobile
         {
             // A location opens its sheet; empty map closes it.
             mLocationSheet.Show(MapLocationOf(source)?.Location);
+        }
+
+        void OnMapHeld(object source)
+        {
+            // Same as a desktop right-click on a map location: clear it.
+            var location = MapLocationOf(source)?.Location;
+            if (location == null)
+                return;
+            using (location.OpenTransaction())
+            {
+                location.FullClearAllPossible();
+                location.ModifiedByUser = true;
+            }
         }
 
         static MapLocation MapLocationOf(object source)

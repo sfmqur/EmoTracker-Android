@@ -93,7 +93,7 @@ Status:   Still COMPILED (pure Avalonia, no extra dependencies) but never
                                  instead of MainWindow)
 
 ----------------------------------------------------------------------------
-Map location popups and mouse shortcuts (replaced)
+Map location popups and mouse shortcuts / right click (replaced)
 ----------------------------------------------------------------------------
 Why:      The desktop map opens a details popup on press, pins on double-click,
           clears on right-click and shows badges on hover. None of that fits
@@ -102,6 +102,9 @@ Replaced: Mobile/ZoomPanHost (pinch / pan / double-tap zoom, tap detection)
           and Mobile/MobileLocationSheet (details with Pin and Clear buttons).
 #if:      UI/LocationMapControl.axaml.cs  (press / hover handlers, DoubleTapped;
                                            map centred vertically)
+          UI/TrackableItemControl.axaml.cs (press and hold = right click)
+          UI/ChestListControl.axaml.cs     (touch acts on release: tap = left,
+                                            hold = right; Mobile/TouchHold)
 
 ----------------------------------------------------------------------------
 Package repository refresh at startup (deferred)
