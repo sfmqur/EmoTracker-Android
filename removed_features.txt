@@ -113,9 +113,34 @@ Why:      Each repository is a separate HTTPS request, and on Android each one
           loads the system certificate store into the Java heap. The parallel
           startup burst used ~100 MB and crashed the app with OutOfMemoryError.
 Changed:  ApplicationModel.cs (#if ANDROID) calls
-          PackageManager.Initialize(downloadRepositories: false); the package
-          browser will call PackageManager.DownloadRepositories(). Also
+          PackageManager.Initialize(downloadRepositories: false); opening
+          Menu > Package Manager calls PackageManager.DownloadRepositories(). Also
           android:largeHeap in AndroidManifest.xml for headroom.
+
+----------------------------------------------------------------------------
+Settings menu entries with no Android meaning (Menu tab)
+----------------------------------------------------------------------------
+Why:      The Menu tab (Mobile/MobileMenuView) mirrors the desktop gear menu
+          but drops entries that do not apply on a phone or handheld.
+Dropped:  Application > Broadcast View (BroadcastView excluded)
+          Layout > Always On Top, Enable Map, Swap Left/Right, Map DPI
+                   Awareness, Reset Layout Scale (the mobile shell does its
+                   own layout and scaling)
+          Tracking > Prompt When Refreshing/Closing (Reset Tracker always
+                   asks on Android), Reload (same as Reset Tracker)
+          Extensions > Voice Control (removed), Note Taking and Variant
+                   Switcher toggles (both are always on: Notes and Variants
+                   are first-page entries)
+          Assistance > Fast Tool Tips (no hover)
+          Check for Updates (no updater)
+          Advanced > Export Overrides, Open Override Folder (no file
+                   manager for app-private folders), Developer Terminal
+          File > Save As / Save All (replaced by "Save a copy" and the saved
+                   copies list in Menu > File; multi-tab workspaces do not
+                   exist on Android)
+Notes:    The mobile notes page edits text notes only. Desktop notes can
+          also hold items dragged onto them; those items are kept in the
+          save but are not shown or editable on Android.
 
 ----------------------------------------------------------------------------
 macOS-specific code

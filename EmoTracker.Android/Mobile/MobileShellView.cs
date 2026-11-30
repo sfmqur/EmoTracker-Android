@@ -85,11 +85,12 @@ namespace EmoTracker.Mobile
         readonly MobilePinsView mPinsView = new MobilePinsView();
 
         // Menu tab
-        readonly StackPanel mMenuContent = new StackPanel { Spacing = 8, Margin = new Thickness(16) };
+        readonly MobileMenuView mMenu;
 
         MobileLayoutPlan mPlan = new MobileLayoutPlan();
         Tab mCurrentTab = Tab.Map;
         bool? mLandscape;
+        TopLevel mTopLevel;
         bool mStarted;
         string mSelectedMap;
         string mSelectedItemsPage;
@@ -104,6 +105,10 @@ namespace EmoTracker.Mobile
             // Same order as MainWindow: the per-window context exists before
             // ApplicationModel initializes (which may auto-load the last pack).
             mWindowContext = new WindowContext("primary") { OwnerWindow = this };
+
+            mMenu = new MobileMenuView(() => mWindowContext.ActiveState, ShowToast);
+            // A pack, variant or save opened from the menu shows the tracker.
+            mMenu.OpeningTracker += () => mCurrentTab = Tab.Map;
 
             BuildChrome();
 
@@ -163,7 +168,7 @@ namespace EmoTracker.Mobile
             mPages[Tab.Map] = WithChips(mMapChips, new Panel { Children = { mMapZoom, mLocationSheet } });
             mPages[Tab.Items] = WithChips(mItemChips, mItemsContent);
             mPages[Tab.Pins] = mPinsView;
-            mPages[Tab.Menu] = new ScrollViewer { Content = mMenuContent };
+            mPages[Tab.Menu] = mMenu;
 
             mMapChips.Selected += title =>
             {
@@ -345,6 +350,35 @@ namespace EmoTracker.Mobile
             }
         }
 
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            mTopLevel = TopLevel.GetTopLevel(this);
+            if (mTopLevel != null)
+                mTopLevel.BackRequested += OnBackRequested;
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnDetachedFromVisualTree(e);
+            if (mTopLevel != null)
+                mTopLevel.BackRequested -= OnBackRequested;
+            mTopLevel = null;
+        }
+
+        // Android Back: up one menu page, or close the location sheet.
+        // Otherwise the system handles it (leaves the app).
+        void OnBackRequested(object sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (mCurrentTab == Tab.Menu && mMenu.Back())
+                e.Handled = true;
+            else if (mCurrentTab == Tab.Map && mLocationSheet.IsVisible)
+            {
+                mLocationSheet.Show(null);
+                e.Handled = true;
+            }
+        }
+
         protected override void OnSizeChanged(SizeChangedEventArgs e)
         {
             base.OnSizeChanged(e);
@@ -392,7 +426,7 @@ namespace EmoTracker.Mobile
             // Pins tab
             mPinsView.Bind(mWindowContext.ActiveState);
 
-            BuildMenu();
+            mMenu.Refresh();
 
             // Stay on the current tab; packs without maps fall back to Items.
             var tab = mCurrentTab;
@@ -484,65 +518,6 @@ namespace EmoTracker.Mobile
                 VerticalAlignment = VerticalAlignment.Center,
                 Opacity = 0.7,
             };
-        }
-
-        #endregion
-
-        #region Menu
-
-        // Interim menu: pack selection and version. Step 8 adds variants,
-        // saves, undo/redo, notes and settings.
-        void BuildMenu()
-        {
-            mMenuContent.Children.Clear();
-
-            var pkg = mWindowContext.ActiveState?.PackageInstance?.GamePackage;
-            mMenuContent.Children.Add(new TextBlock
-            {
-                Text = pkg?.DisplayName ?? "No pack loaded",
-                FontSize = 20,
-                TextWrapping = TextWrapping.Wrap,
-            });
-
-            mMenuContent.Children.Add(new TextBlock { Text = "Installed packs", FontSize = 16, Margin = new Thickness(0, 16, 0, 0), Opacity = 0.8 });
-
-            var packs = PackageManager.Instance.InstalledPackages.OrderBy(p => p.DisplayName).ToList();
-            if (packs.Count == 0)
-            {
-                mMenuContent.Children.Add(new TextBlock
-                {
-                    Text = "No packs installed. Copy pack .zip files to:\n" + PackageManager.PackInstallPath,
-                    TextWrapping = TextWrapping.Wrap,
-                });
-            }
-
-            foreach (var pack in packs)
-            {
-                var b = new Button
-                {
-                    Content = new TextBlock { Text = pack.DisplayName, TextWrapping = TextWrapping.Wrap },
-                    MinHeight = 48,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Left,
-                    VerticalContentAlignment = VerticalAlignment.Center,
-                };
-                if (ReferenceEquals(pack, pkg))
-                    b.Background = SelectedBackground;
-                var target = pack;
-                b.Click += (_, _) =>
-                {
-                    mCurrentTab = Tab.Map;
-                    ApplicationModel.Instance.ActivatePackage(target);
-                };
-                mMenuContent.Children.Add(b);
-            }
-
-            mMenuContent.Children.Add(new TextBlock
-            {
-                Text = "EmoTracker for Android " + AndroidPlatform.DisplayVersion,
-                Opacity = 0.6,
-                Margin = new Thickness(0, 16, 0, 0),
-            });
         }
 
         #endregion

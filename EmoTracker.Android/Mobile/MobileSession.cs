@@ -1,4 +1,8 @@
 using EmoTracker.Core;
+using EmoTracker.Data.Sessions;
+using EmoTracker.Extensions;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Serilog;
 using System;
 using System.IO;
@@ -30,12 +34,8 @@ namespace EmoTracker.Mobile
 
                 Directory.CreateDirectory(SavesPath);
 
-                // Write to a temp file first so a kill mid-write can't corrupt
-                // the previous autosave.
-                string temp = AutosavePath + ".tmp";
-                if (model.SaveProgressSnapshot(temp))
+                if (WriteSave(AutosavePath))
                 {
-                    File.Move(temp, AutosavePath, overwrite: true);
                     Log.Debug("Autosaved {Package}", model.PrimaryState.PackageInstance.GamePackage.UniqueID);
                     return true;
                 }
@@ -109,13 +109,107 @@ namespace EmoTracker.Mobile
         {
             try
             {
-                return ApplicationModel.Instance.LoadProgress(AutosavePath);
+                return LoadSave(AutosavePath);
             }
             catch (Exception ex)
             {
                 Log.Warning(ex, "Failed to resume from autosave");
                 return false;
             }
+        }
+
+        // Desktop single-pack saves carry only app-wide extension data, so
+        // per-tracker extensions (the tracker's notes) would be lost on every
+        // resume. Android saves add them under this key; the desktop app
+        // ignores it when opening the file.
+        const string TrackerExtensionsKey = "android_tracker_extensions";
+
+        /// <summary>
+        /// Writes the current tracker to <paramref name="path"/>, including
+        /// its tracker extensions (notes). Goes through a temp file so a
+        /// kill mid-write can't corrupt an existing save.
+        /// </summary>
+        public static bool WriteSave(string path)
+        {
+            var model = ApplicationModel.Instance;
+            string temp = path + ".tmp";
+            if (!model.SaveProgressSnapshot(temp))
+                return false;
+
+            try
+            {
+                var state = model.PrimaryState;
+                EnsureTrackerExtensions(state);
+                var data = new JObject();
+                foreach (var ext in ExtensionManager.Instance.GetTrackerExtensions(state))
+                {
+                    var token = ext.SerializeToJson();
+                    if (token != null)
+                        data[ext.UID] = token;
+                }
+                if (data.Count > 0)
+                {
+                    JObject root;
+                    using (var reader = new StreamReader(temp))
+                        root = (JObject)JToken.ReadFrom(new JsonTextReader(reader));
+                    root[TrackerExtensionsKey] = data;
+                    File.WriteAllText(temp, root.ToString(Formatting.Indented));
+                }
+            }
+            catch (Exception ex)
+            {
+                // The progress itself is saved; only the notes are missing.
+                Log.Warning(ex, "Failed to add tracker extension data to {Path}", path);
+            }
+
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+
+        /// <summary>
+        /// Loads a save into the current tracker, restoring the tracker
+        /// extension data written by <see cref="WriteSave"/>.
+        /// </summary>
+        public static bool LoadSave(string path)
+        {
+            var model = ApplicationModel.Instance;
+            if (!model.LoadProgress(path))
+                return false;
+
+            var state = model.PrimaryState;
+            EnsureTrackerExtensions(state);
+            try
+            {
+                JObject root;
+                using (var reader = new StreamReader(path))
+                    root = (JObject)JToken.ReadFrom(new JsonTextReader(reader));
+                if (root[TrackerExtensionsKey] is JObject data)
+                {
+                    foreach (var ext in ExtensionManager.Instance.GetTrackerExtensions(state))
+                    {
+                        if (data[ext.UID] is JToken token)
+                            ext.DeserializeFromJson(token);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to restore tracker extension data from {Path}", path);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Attaches per-tracker extensions (notes, variant switcher) to
+        /// <paramref name="state"/> if it has none. A save loaded into an
+        /// empty tab, which is how Android resumes, swaps the tab's pack
+        /// without registering the tab with the extension manager.
+        /// Idempotent.
+        /// </summary>
+        public static void EnsureTrackerExtensions(TrackerState state)
+        {
+            if (state?.PackageInstance != null)
+                ExtensionManager.Instance.OnStateRegistered(state);
         }
     }
 }

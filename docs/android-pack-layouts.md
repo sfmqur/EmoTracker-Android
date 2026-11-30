@@ -55,6 +55,28 @@ restores the chest (a tap clears it), and on a map location it clears the
 location. The device buzzes when a hold registers. **Undo** (same as Ctrl+Z)
 and **Save** (writes the autosave immediately) are always on the toolbar.
 
+## Menu tab
+
+The Menu tab follows the desktop gear menu as a stack of pages (the Android
+Back button goes up one page):
+
+- **First page:** Installed Packages (a pack with variants opens its variant
+  list), Variants of the current pack, Notes, Package Manager, Reset Tracker.
+- **File:** Save a copy, Open from device, and the saved copies in the app's
+  `saves` folder (tap to load, trash to delete).
+- **Tracking:** the desktop's per-tracker logic and pin toggles.
+- **Assistance:** pack documentation (known once the Package Manager has
+  downloaded the repository list).
+- **Advanced:** Clear Overrides, Lua 5.3 version checks.
+
+Reset Tracker, Clear Overrides, loading a save and deleting always ask first.
+The package list is not downloaded at startup; opening the Package Manager
+starts the download.
+
+Android saves (autosave and saved copies) also store the tracker's notes,
+under an `android_tracker_extensions` key that the desktop app ignores.
+Desktop single-pack saves do not include tracker notes.
+
 ## Tips for pack authors
 
 - Keep item grids in named layouts (`shared_item_grid` is the common name) and
