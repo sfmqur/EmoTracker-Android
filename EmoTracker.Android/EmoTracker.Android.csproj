@@ -49,8 +49,6 @@
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
 
-    <!-- SkiaSharp 2.88 (via Avalonia 11.3) lacks 16 KB page alignment; see docs/android-build-setup.md -->
-    <NoWarn>$(NoWarn);XA0141</NoWarn>
     <!-- XML doc-comment warnings from shared desktop sources (crefs to excluded types, etc.) -->
     <NoWarn>$(NoWarn);CS1574;CS1587;CS1734</NoWarn>
   </PropertyGroup>
@@ -64,10 +62,12 @@
   <!--
     Release: the shared code relies heavily on reflection (extension discovery,
     JSON type registries, NLua bindings), so trimming stays off until it has been
-    audited.
+    audited. AOT compilation requires trimming, so it is off too (the app
+    runs on the JIT, as Debug builds do).
   -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
   </PropertyGroup>
 
@@ -128,6 +128,18 @@
     <PackageReference Include="Serilog" Version="4.3.1" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+  <!--
+    SkiaSharp 3.x for the Android build only. EmoTracker.UI (shared with the
+    desktop app) and Avalonia 11.3 reference 2.88, whose libSkiaSharp.so is
+    4 KB page-aligned; Android 15+ devices with 16 KB pages warn about it and
+    future versions refuse to load it. These direct references win version
+    resolution for this project. Avalonia 11.3 supports SkiaSharp 3.x.
+  -->
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Android" Version="3.119.4" />
   </ItemGroup>
 
 </Project>
