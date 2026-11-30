@@ -29,6 +29,9 @@ Notes:    Both protocols are network-based, so connecting from a phone to an
           SNI/NWA host on a PC is technically possible as a future feature.
           The Lua-facing auto-tracker API in EmoTracker.Data must remain
           present so pack scripts that register memory watches don't fail.
+          Verified 2026-11-29 with the Minish Cap pack: its top-level
+          ScriptHost:AddMemoryWatch calls load without errors. The watches
+          never fire, so AutoTracker:ReadU8 inside the callbacks never runs.
 
 ----------------------------------------------------------------------------
 NDI broadcasting and the Broadcast View

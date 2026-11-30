@@ -35,11 +35,24 @@
 
     <ApplicationId>com.emotracker.android</ApplicationId>
     <ApplicationTitle>EmoTracker</ApplicationTitle>
+
+    <!--
+      Android app version: independent of the desktop app. Bump both on each
+      Android release:
+        ApplicationDisplayVersion - user-visible version name.
+        ApplicationVersion        - integer version code; must increase for every
+                                    APK that should install over a previous one.
+      Pack compatibility (required_app_version) is checked against the shared
+      tracker core version (EmoTracker/Properties/AssemblyInfo.cs) instead;
+      see AndroidPlatform.Initialize.
+    -->
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
 
     <!-- SkiaSharp 2.88 (via Avalonia 11.3) lacks 16 KB page alignment; see docs/android-build-setup.md -->
     <NoWarn>$(NoWarn);XA0141</NoWarn>
+    <!-- XML doc-comment warnings from shared desktop sources (crefs to excluded types, etc.) -->
+    <NoWarn>$(NoWarn);CS1574;CS1587;CS1734</NoWarn>
   </PropertyGroup>
 
   <!-- Debug builds: skip AOT / trimming for fast deploys -->

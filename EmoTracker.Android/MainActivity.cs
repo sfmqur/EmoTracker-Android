@@ -4,7 +4,7 @@ using Avalonia;
 using Avalonia.Android;
 using System;
 
-namespace EmoTracker.Android
+namespace EmoTracker.Droid
 {
     /// <summary>
     /// Android entry point. Plays the role of the desktop Program.cs: performs
@@ -24,6 +24,8 @@ namespace EmoTracker.Android
     {
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
+            AndroidPlatform.Initialize(this);
+
             // Same as desktop Program.Main: shared Data code builds pack:// URIs,
             // which .NET does not register by default.
             if (!UriParser.IsKnownScheme("pack"))
@@ -31,6 +33,14 @@ namespace EmoTracker.Android
 
             return base.CustomizeAppBuilder(builder)
                 .LogToTrace();
+        }
+
+        protected override void OnPause()
+        {
+            // Android may kill a backgrounded app without warning; snapshot
+            // tracker progress every time we leave the foreground.
+            Mobile.MobileSession.Autosave();
+            base.OnPause();
         }
     }
 }

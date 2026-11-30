@@ -105,6 +105,40 @@ adb shell wm size; adb shell wm density       # screen size and density
 adb uninstall <application id>                # remove the app
 ```
 
+## App data on the device
+
+The app stores everything in its external app-specific folder. No storage
+permission is needed, and the folder is reachable over USB and `adb`:
+
+```
+/sdcard/Android/data/com.emotracker.android/files/
+├── packs/                      installed game packs (.zip or extracted folders)
+├── saves/                      saves; autosave.json is written whenever the app is backgrounded
+├── logs/                       emotracker_log<date>.txt
+└── application_settings.json
+```
+
+To copy packs from a desktop install onto the device:
+
+```powershell
+adb push "$env:USERPROFILE\Documents\EmoTracker\packs\<pack>.zip" /sdcard/Android/data/com.emotracker.android/files/packs/
+```
+
+Uninstalling the app deletes this folder.
+
+## Versioning
+
+The Android app has its own version, set in `EmoTracker.Android.csproj`:
+
+- `ApplicationDisplayVersion` is the user-visible version name.
+- `ApplicationVersion` is the integer version code. Increase it for every APK
+  that should install over a previous one.
+
+Pack compatibility checks (a repository's `required_app_version`) use the shared
+**tracker core** version from `EmoTracker/Properties/AssemblyInfo.cs`, the same
+version the desktop app reports, so packs behave the same on both. The app shows
+both, for example `0.1.0 (tracker core 3.0.3.2)`.
+
 ## IDE notes
 
 **Rider:** after installing, restart Rider, then check

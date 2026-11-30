@@ -52,6 +52,8 @@ namespace EmoTracker
             // (EmoTracker.Android/Mobile) is the root view.
             if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
             {
+                Services.DialogService.SetBackend(new Mobile.AndroidDialogService());
+                Services.WindowService.SetBackend(new Mobile.AndroidWindowService());
                 singleView.MainView = new Mobile.MobileShellView();
             }
 #else
