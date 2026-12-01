@@ -46,8 +46,8 @@
       tracker core version (EmoTracker/Properties/AssemblyInfo.cs) instead;
       see AndroidPlatform.Initialize.
     -->
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
 
     <!-- XML doc-comment warnings from shared desktop sources (crefs to excluded types, etc.) -->
     <NoWarn>$(NoWarn);CS1574;CS1587;CS1734</NoWarn>
