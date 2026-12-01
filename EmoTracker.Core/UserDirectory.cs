@@ -13,6 +13,14 @@ namespace EmoTracker.Core
         bool mbDev = false;
         string mPath;
 
+        /// <summary>
+        /// When set before first use, the user directory is this folder
+        /// (created if needed) and logs go to its "logs" subfolder, instead of
+        /// the Documents / AppData lookup. Used by platforms with no Documents
+        /// folder (Android).
+        /// </summary>
+        public static string RootOverride { get; set; }
+
         public static string Path
         {
             get { return Instance.mPath; }
@@ -27,6 +35,9 @@ namespace EmoTracker.Core
         {
             get
             {
+                if (!string.IsNullOrEmpty(RootOverride))
+                    return System.IO.Path.Combine(RootOverride, "logs");
+
                 string localPath = IsDevMode ? System.IO.Path.Combine("EmoTracker", "dev") : "EmoTracker";
                 return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), localPath, "logs");
             }
@@ -57,6 +68,14 @@ namespace EmoTracker.Core
             {
                 userDirectoryLocalPath = System.IO.Path.Combine(userDirectoryLocalPath, "dev");
                 mbDev = true;
+            }
+
+            if (!string.IsNullOrEmpty(RootOverride))
+            {
+                mPath = RootOverride;
+                if (!CreateFolder(mPath))
+                    throw new DirectoryNotFoundException(string.Format("Failed to create or locate user folder at `{0}`", mPath));
+                return;
             }
 
             string docsPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), userDirectoryLocalPath);

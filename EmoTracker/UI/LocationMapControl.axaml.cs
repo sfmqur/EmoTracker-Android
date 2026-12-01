@@ -33,7 +33,14 @@ namespace EmoTracker.UI
             InitializeComponent();
             this.AttachedToVisualTree += LocationMapControl_Loaded;
             this.DetachedFromVisualTree += LocationMapControl_Unloaded;
+#if ANDROID
+            // Touch: the mobile shell's zoom/pan host owns taps and shows its
+            // own location sheet; a map that starts at the top of a tall
+            // phone screen wastes the space below it.
+            ViewScaler.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+#else
             this.DoubleTapped += LocationMapControl_DoubleTapped;
+#endif
             LocationDetails.Opened += LocationDetails_Opened;
             LocationDetails.Closed += LocationDetails_Closed;
             BadgeDetails.Closed   += (s, e) => BadgeDetails.IsOpen = false;
@@ -341,6 +348,12 @@ namespace EmoTracker.UI
             }
         }
 
+#if ANDROID
+        // Touch: the mobile shell's zoom/pan host (Mobile/ZoomPanHost) turns
+        // taps into its own location sheet, and a press may start a pan, so
+        // the desktop press / hover handling below is left out. There is no
+        // hover on touch, and a finger dragging the map would pop badges.
+#else
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             NotifyPropertyChanged(nameof(IsShiftPressed));
@@ -425,6 +438,7 @@ namespace EmoTracker.UI
 
             base.OnPointerPressed(e);
         }
+#endif
 
         private void LocationMapControl_DoubleTapped(object? sender, TappedEventArgs e)
         {

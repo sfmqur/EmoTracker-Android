@@ -185,29 +185,62 @@ namespace EmoTracker.UI
                 : (_accessible ? _closedChest : _unavailableClosedChest);
         }
 
+#if ANDROID
+        bool mTouchHoldAttached;
+
+        protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            if (mTouchHoldAttached)
+                return;
+            mTouchHoldAttached = true;
+            // Touch acts on release: tap = left click, press and hold = right
+            // click. Acting on press would clear a chest at the start of
+            // every hold.
+            Mobile.TouchHold.Attach(this, onHold: () => { if (IsEnabled) Restore(); }, onTap: () => { if (IsEnabled) Clear(); });
+        }
+#endif
+
+        void Clear()
+        {
+            if (ClearAsGroup)
+                Available = 0;
+            else
+                Available = (uint)Math.Max(0, (int)Available - 1);
+        }
+
+        void Restore()
+        {
+            if (ClearAsGroup)
+                Available = Count;
+            else
+                Available = (uint)Math.Min(Count, (int)Available + 1);
+        }
+
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
 
             if (!IsEnabled)
                 return;
+#if ANDROID
+            if (e.Pointer.Type == PointerType.Touch || e.Pointer.Type == PointerType.Pen)
+            {
+                e.Handled = true;
+                return;
+            }
+#endif
 
             var point = e.GetCurrentPoint(this);
 
             if (point.Properties.IsLeftButtonPressed)
             {
-                if (ClearAsGroup)
-                    Available = 0;
-                else
-                    Available = (uint)Math.Max(0, (int)Available - 1);
+                Clear();
                 e.Handled = true;
             }
             else if (point.Properties.IsRightButtonPressed)
             {
-                if (ClearAsGroup)
-                    Available = Count;
-                else
-                    Available = (uint)Math.Min(Count, (int)Available + 1);
+                Restore();
                 e.Handled = true;
             }
         }

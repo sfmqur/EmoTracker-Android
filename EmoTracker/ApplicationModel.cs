@@ -548,7 +548,13 @@ namespace EmoTracker
 
                 //  Force initialize core managers
                 PackageManager.CreateInstance();
+#if ANDROID
+                // Repository lists are fetched when the package browser opens;
+                // see PackageManager.Initialize.
+                PackageManager.Instance.Initialize(downloadRepositories: false);
+#else
                 PackageManager.Instance.Initialize();
+#endif
 
                 InitializePackageManagerViews();
 
@@ -805,6 +811,7 @@ namespace EmoTracker
         // Surfaces "the broadcast view to use" for callsites that don't
         // know which window to ask (e.g., the screenshot tools). Returns
         // the active window's broadcast view if open, null otherwise.
+#if !ANDROID
         public BroadcastView BroadcastView
         {
             get
@@ -813,6 +820,7 @@ namespace EmoTracker
                 return (ctx?.OwnerWindow as MainWindow)?.BroadcastView;
             }
         }
+#endif
 
         private void ShowDeveloperTerminal(object obj)
         {
@@ -1193,38 +1201,11 @@ defaultSaveDataPath)
             if (!CanSave(null))
                 return false;
 
-            var target = PrimaryState;
-            if (target == null) return false;
+            if (PrimaryState == null) return false;
 
             try
             {
-                bool bResult = target.SaveProgress(path, (JObject root) =>
-                {
-                    root["main_window_width"] = WindowService.Instance.MainWindowWidth;
-                    root["main_window_height"] = WindowService.Instance.MainWindowHeight;
-
-                    JObject extensionData = new JObject();
-                    bool bAddedAny = false;
-
-                    // Persist app-wide extension state (the per-window /
-                    // per-package / per-tracker scopes have lifecycle tied
-                    // to their owners and don't roundtrip through this
-                    // primary-state save).
-                    foreach (var extension in ExtensionManager.Instance.ApplicationExtensions)
-                    {
-                        JToken data = extension.SerializeToJson();
-                        if (data != null)
-                        {
-                            extensionData[extension.UID] = data;
-                            bAddedAny = true;
-                        }
-                    }
-
-                    if (bAddedAny)
-                        root["extensions"] = extensionData;
-                });
-
-                if (bResult)
+                if (WriteProgressFile(path))
                 {
                     mCurrentSavePath = path;
                     // Phase 7.11 polish: clear the modified marker on the
@@ -1251,6 +1232,56 @@ Failed to save progress to ```{0}```. Make sure you have available disk space an
                 path));
 
             return false;
+        }
+
+        /// <summary>
+        /// Writes the primary state to <paramref name="path"/> without the
+        /// side effects of <see cref="SaveProgress"/> (current save path,
+        /// modified marker, notifications). Used for background snapshots
+        /// such as the Android autosave. Returns false on failure.
+        /// </summary>
+        public bool SaveProgressSnapshot(string path)
+        {
+            if (!CanSave(null) || PrimaryState == null)
+                return false;
+
+            try
+            {
+                return WriteProgressFile(path);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        bool WriteProgressFile(string path)
+        {
+            return PrimaryState.SaveProgress(path, (JObject root) =>
+            {
+                root["main_window_width"] = WindowService.Instance.MainWindowWidth;
+                root["main_window_height"] = WindowService.Instance.MainWindowHeight;
+
+                JObject extensionData = new JObject();
+                bool bAddedAny = false;
+
+                // Persist app-wide extension state (the per-window /
+                // per-package / per-tracker scopes have lifecycle tied
+                // to their owners and don't roundtrip through this
+                // primary-state save).
+                foreach (var extension in ExtensionManager.Instance.ApplicationExtensions)
+                {
+                    JToken data = extension.SerializeToJson();
+                    if (data != null)
+                    {
+                        extensionData[extension.UID] = data;
+                        bAddedAny = true;
+                    }
+                }
+
+                if (bAddedAny)
+                    root["extensions"] = extensionData;
+            });
         }
 
         // ----- Workspace (multi-state, multi-window) save/load -----------

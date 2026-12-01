@@ -6,7 +6,9 @@ using EmoTracker.Data;
 using EmoTracker.Data.Core.Transactions;
 using EmoTracker.Data.Core.Transactions.Processors;
 using EmoTracker.Data.Layout;
+#if !ANDROID
 using EmoTracker.Services.Updates;
+#endif
 using System;
 using System.ComponentModel;
 using System.Linq;
@@ -196,7 +198,11 @@ namespace EmoTracker
 
         private async void CheckForUpdatesMenuItem_Click(object sender, RoutedEventArgs e)
         {
+#if !ANDROID
             await UpdateService.Instance.CheckAndShowUpdateWindowAsync();
+#else
+            await System.Threading.Tasks.Task.CompletedTask;
+#endif
         }
 
         private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -473,11 +479,13 @@ namespace EmoTracker
                 // For Phase 6 just close — async dialog in Phase 7
             }
 
+#if !ANDROID
             if (DeveloperTerminal != null)
             {
                 DeveloperTerminal.Close();
                 DeveloperTerminal = null;
             }
+#endif
 
             // Note: this window's per-window BroadcastView and
             // HiddenBroadcastWindow are closed via the Closed lambda
@@ -778,6 +786,7 @@ namespace EmoTracker
         }
 
 
+#if !ANDROID
         public UI.DeveloperTerminal DeveloperTerminal { get; private set; }
 
         public void ShowDeveloperTerminal()
@@ -901,5 +910,17 @@ namespace EmoTracker
             if (e.PropertyName == nameof(ApplicationSettings.EnableBackgroundNdi))
                 Avalonia.Threading.Dispatcher.UIThread.Post(ReconcileHiddenBroadcast);
         }
+#else
+        // Android: the developer terminal and broadcast/NDI windows are not
+        // available (see removed_features.txt). MainWindow itself is never
+        // instantiated on Android; these stubs only keep shared callers compiling.
+        public void ShowDeveloperTerminal() { }
+        public void ShowBroadcastView() { }
+        void CloseBroadcastView() { }
+        void ReconcileHiddenBroadcast() { }
+        void DestroyHiddenBroadcast() { }
+        void OnWindowContextBroadcastChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) { }
+        void OnAppSettingsBroadcastChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) { }
+#endif
     }
 }

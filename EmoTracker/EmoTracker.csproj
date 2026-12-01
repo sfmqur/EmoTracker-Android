@@ -70,8 +70,10 @@
 
   <!--
     Override the transitive Avalonia.FreeDesktop -> Tmds.DBus.Protocol 0.21.2 dep
-    (GHSA-xrw6-gwf8-vvr9). 0.21.3 is the backported patch; direct PackageReference
-    wins over the transitive resolution. See the matching note in EmoTracker.UI.csproj.
+    (GHSA-xrw6-gwf8-vvr9: malicious D-Bus peers can spoof signals, exhaust file
+    descriptors, and crash the app via malformed message bodies). 0.21.3 is the
+    backported patch with the same 0.21.x API surface; direct PackageReference
+    wins over the transitive resolution.
   -->
   <ItemGroup>
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
